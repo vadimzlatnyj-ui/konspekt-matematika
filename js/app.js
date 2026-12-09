@@ -904,8 +904,15 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     const testPen = up => {
       readForm();
       if (!sender || !sender.connected) { alert('Сначала подключите плоттер: справа кнопка «🔌 Подключить».'); return; }
-      const c = up ? cfg.penUp : cfg.penDown;
-      c.split('\n').map(l => l.replace(/;.*/, '').trim()).filter(Boolean).forEach(l => sender.command(l));
+      const c = (up ? cfg.penUp : cfg.penDown).split('\n').map(l => l.replace(/;.*/, '').trim()).filter(Boolean);
+      if (sender.job && !sender.job.finished) {
+        // на паузе печати: команды вне программы, дождавшись «ok»
+        if (!sender.paused) return;
+        if (!up && !sender.restorePen) { alert('Сейчас ручка стоит не на линии — опускать её здесь нельзя, останется точка.'); return; }
+        sender.sendManual(c);
+        return;
+      }
+      c.forEach(l => sender.command(l));
     };
     $('penTestUp').onclick = () => testPen(true);
     $('penTestDown').onclick = () => testPen(false);
@@ -981,6 +988,8 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     el.scrollTop = el.scrollHeight;
   }
 
+  // поля настроек, которые можно менять на паузе печати (текст, его размер и место на листе от них не зависят)
+  const PAUSE_EDIT = ['penUpVal', 'penDownVal', 'penDelay', 'penExtra', 'feedDraw', 'feedTravel', 'travelG0'];
   function setState(name, info) {
     const st = $('connState');
     const names = {
@@ -1004,6 +1013,18 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     document.querySelectorAll('.jb').forEach(b => { b.disabled = !conn || busy; });
     // во время печати нельзя менять текст и настройки — иначе картинка разойдётся с тем, что печатается
     document.querySelectorAll('#settings input, #settings select, #settings textarea, #text, #prev, #next').forEach(el => { el.disabled = busy; });
+    // на паузе можно менять то, что не трогает текст, его размер и положение: нажим/подъём ручки, задержку, подачи
+    const held = name === 'paused' || name === 'waitPage';
+    if (held) PAUSE_EDIT.forEach(id => { $(id).disabled = false; });
+    updatePenUI(false);
+    if (busy && !held) $('penUpVal').disabled = true;
+    if (held && !PEN_METHODS[$('penPreset').value]) ['penUpVal', 'penDownVal', 'penDelay', 'penExtra'].forEach(id => { $(id).disabled = true; });
+    $('settings').classList.toggle('held', held);
+    $('penAuto').disabled = !conn || busy;
+    $('penTestUp').disabled = busy && !held;
+    // опустить на паузе — только если ручка и так писала в этой точке (иначе останется лишняя точка на листе)
+    $('penTestDown').disabled = busy && !(name === 'paused' && sender && sender.restorePen);
+    $('pauseHint').hidden = !held;
     $('fw').disabled = $('baud').disabled = conn;
     live.active = busy || (live.active && name === 'done');
     if (name === 'paused' || name === 'waitPage') live.pen = false;
@@ -1376,10 +1397,37 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     $('printPage').onclick = () => startPrint(pageIdx);
     $('printAll').onclick = () => startPrint(null);
     const lns = t => t.split('\n').map(l => l.replace(/;.*/, '').trim()).filter(Boolean);
+    /**
+     * Перед «Продолжить»: что поменяли на паузе (команды ручки, холостые ходы) — подставляем в ещё не отправленные строки.
+     * Координаты письма не меняются.
+     */
+    function applyPauseChanges() {
+      clearTimeout(timer); readForm(); save();
+      const j = sender.job;
+      if (!j || j.finished || !job || boundsRun) return true;
+      if (PEN_METHODS[cfg.penPreset] && !PEN_METHODS[cfg.penPreset].noUp && +cfg.penUpVal === +cfg.penDownVal &&
+        !confirm('«Поднято» и «опущено» одинаковые — ручка не будет подниматься между буквами и проведёт лишние линии.\nВсё равно продолжить?')) return false;
+      const f = v => (+v.toFixed(Math.max(0, Math.min(5, cfg.decimals ?? 2)))).toString();
+      const pageSub = (t, m) => (m.page >= 0 ? t.replace(/\{page\}/g, m.page + 1).replace(/\{pages\}/g, job.pages) : t);
+      let changed = false;
+      const ok = sender.rewriteRest((it, m) => {
+        let rep = null;
+        if (m.kind === 'up' || m.kind === 'down') rep = pageSub(m.kind === 'up' ? cfg.penUp : cfg.penDown, m).split('\n');
+        else if (m.kind === 'travel') {
+          const xy = it.text.match(/X(-?[\d.]+)\s*Y(-?[\d.]+)/i);
+          if (xy) rep = [`${cfg.travelG0 ? 'G0' : 'G1'} X${f(+xy[1])} Y${f(+xy[2])}${cfg.travelG0 ? '' : ' F' + cfg.feedTravel}`];
+        }
+        if (rep) changed = true;
+        return rep;
+      });
+      if (ok && changed) { job.cfg = Object.assign({}, job.cfg, Object.fromEntries(PAUSE_EDIT.concat(['penUp', 'penDown']).map(k => [k, cfg[k]]))); saveJob(true); }
+      return true;
+    }
+    const resumePrint = () => { if (!applyPauseChanges()) return false; sender.resume(lns(cfg.penDown)); return true; };
     $('pauseBtn').onclick = () => sender.pause(lns(cfg.penUp), live.pen);
-    $('resumeBtn').onclick = () => sender.resume(lns(cfg.penDown));
+    $('resumeBtn').onclick = () => { if (resumePrint()) $('flipBox').hidden = true; };
     $('stopBtn').onclick = () => sender.stop(afterStop());
-    $('flipGo').onclick = () => { $('flipBox').hidden = true; sender.resume(cfg.penDown.split('\n').map(l => l.replace(/;.*/, '').trim()).filter(Boolean)); };
+    $('flipGo').onclick = () => { if (resumePrint()) $('flipBox').hidden = true; };
     $('flipCancel').onclick = () => {
       if (!confirm('Отменить печать оставшихся страниц?')) return;
       $('flipBox').hidden = true;

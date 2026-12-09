@@ -150,6 +150,7 @@
    * Строит G-code для одной страницы.
    * Возвращает {code:[строки], stats:{draw, travel, lifts, time}, machineStrokes}
    */
+  let grpSeq = 0;   // сквозной номер группы команд ручки
   function pageGcode(page, cfg, pageNo, totalPages) {
     const tf = makeTransform(cfg);
     const d = Math.max(0, Math.min(5, cfg.decimals ?? 2));
@@ -166,8 +167,11 @@
     const out = [], meta = [];
     let cur = -1; // номер текущего штриха
     let pos = [+cfg.startX || 0, +cfg.startY || 0], down = false; // ручка стартует из точки старта
-    // meta[i] — к какому штриху относится строка и опущена ли ручка после неё (для показа печати)
-    const push = (...ls) => { for (const l of ls) { out.push(l); meta.push({ page: pageNo - 1, stroke: cur, pen: down, line: cur >= 0 && cur < strokeLine.length ? strokeLine[cur] : null }); } };
+    // meta[i] — к какому штриху относится строка и опущена ли ручка после неё (для показа печати);
+    // kind — 'up'/'down' (команды ручки, grp — номер группы) или 'travel' (холостой ход): их можно заменить на паузе
+    let kind = null, grp = null;
+    const push = (...ls) => { for (const l of ls) { out.push(l); meta.push({ page: pageNo - 1, stroke: cur, pen: down, line: cur >= 0 && cur < strokeLine.length ? strokeLine[cur] : null, kind, grp }); } };
+    const pushK = (k, ls) => { kind = k; grp = k === 'travel' ? null : ++grpSeq; push(...ls); kind = null; grp = null; };
     const sub = t => t.replace(/\{page\}/g, pageNo).replace(/\{pages\}/g, totalPages);
     push(`; --- Страница ${pageNo} из ${totalPages} ---`);
     let draw = 0, travel = 0, lifts = 0;
@@ -175,7 +179,7 @@
     const penUp = lines(sub(cfg.penUp)), penDown = lines(sub(cfg.penDown));
 
     // Поднимаем ручку в начале страницы
-    push(...penUp);
+    pushK('up', penUp);
     // продолжение прерванной печати: первые n штрихов этой страницы уже написаны
     const skip = cfg.skipFor && cfg.skipFor.page === pageNo - 1 ? Math.max(0, cfg.skipFor.n | 0) : 0;
     strokes.forEach((s, si) => {
@@ -188,10 +192,10 @@
         // следующий штрих начинается рядом — рисуем, не поднимая ручку
         if (gap > 0) { draw += gap; push(`G1 X${f(a[0])} Y${f(a[1])}`); }
       } else {
-        if (down) { down = false; push(...penUp); }
+        if (down) { down = false; pushK('up', penUp); }
         travel += gap;
-        push(`${travelCmd} X${f(a[0])} Y${f(a[1])}${cfg.travelG0 ? '' : ' F' + cfg.feedTravel}`);
-        down = true; push(...penDown); lifts++;
+        pushK('travel', [`${travelCmd} X${f(a[0])} Y${f(a[1])}${cfg.travelG0 ? '' : ' F' + cfg.feedTravel}`]);
+        down = true; pushK('down', penDown); lifts++;
         needF = true;
       }
       for (let i = 1; i < s.length; i++) {
@@ -203,7 +207,7 @@
       pos = s[s.length - 1];
     });
     cur = strokes.length;
-    if (down) { down = false; push(...penUp); }
+    if (down) { down = false; pushK('up', penUp); }
 
     const time = draw / Math.max(1, cfg.feedDraw) + travel / Math.max(1, cfg.feedTravel) + lifts * 2 * (cfg.penDelay || 0) / 60;
     return { code: out, meta, stats: { draw, travel, lifts, time, strokes: strokes.length }, machineStrokes: strokes };
@@ -232,7 +236,11 @@
     });
     // в конце — всегда поднять ручку и вернуться в точку дома
     none(out.length);
-    out.push('; --- конец: ручку вверх и домой ---', ...lines(cfg.penUp), 'G90', `G0 X${+cfg.startX || 0} Y${+cfg.startY || 0}`);
+    out.push('; --- конец: ручку вверх и домой ---');
+    none(out.length);
+    const g = ++grpSeq;
+    for (const l of lines(cfg.penUp)) { out.push(l); meta.push({ page: -1, stroke: -1, pen: false, kind: 'up', grp: g }); }
+    out.push('G90', `G0 X${+cfg.startX || 0} Y${+cfg.startY || 0}`);
     none(out.length);
     out.push(...hdr(cfg.footer));
     none(out.length);

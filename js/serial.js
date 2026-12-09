@@ -215,8 +215,9 @@
           return;
         }
         let text = item.text;
-        // линия рисования: G1 с X/Y и без Z — ставим текущую скорость письма
-        if (this.drawFeed && /^G0?1(?!\d)/i.test(text) && /[XY]/i.test(text) && !/Z/i.test(text)) {
+        // линия рисования: G1 с X/Y и без Z — ставим текущую скорость письма (холостые ходы не трогаем)
+        const km = j.meta[item.src];
+        if (this.drawFeed && !(km && km.kind === 'travel') && /^G0?1(?!\d)/i.test(text) && /[XY]/i.test(text) && !/Z/i.test(text)) {
           text = text.replace(/\s*F-?[\d.]+/i, '') + ' F' + this.drawFeed;
         }
         const line = text + '\n';
@@ -301,6 +302,33 @@
       await this.sendManual(this.finishLines || []);
       this.on.state('done');
       this.on.log('Печать закончена: ручка поднята и вернулась домой.', 'info');
+    }
+
+    /**
+     * На паузе: заменить ещё не отправленные строки программы (новые команды ручки, холостые ходы).
+     * fn(item, meta) → массив строк вместо этой строки (или null — оставить как есть).
+     * Группу команд ручки, начатую до паузы, не трогаем — она должна дойти целиком.
+     */
+    rewriteRest(fn) {
+      const j = this.job;
+      if (!j || j.finished || !this.paused || j.q.length) return false;
+      const clean = l => l.replace(/\(.*?\)/g, '').replace(/;.*$/, '').trim();
+      const out = j.send.slice(0, j.idx);
+      let i = j.idx;
+      const prev = i > 0 ? j.meta[j.send[i - 1].src] : null;
+      if (prev && prev.grp != null) while (i < j.send.length && (j.meta[j.send[i].src] || {}).grp === prev.grp) out.push(j.send[i++]);
+      while (i < j.send.length) {
+        const it = j.send[i], m = j.meta[it.src] || {};
+        let n = i + 1;
+        if (m.grp != null) while (n < j.send.length && (j.meta[j.send[n].src] || {}).grp === m.grp) n++;
+        const rep = fn(it, m);
+        if (rep) rep.map(clean).filter(Boolean).forEach(t => out.push({ text: t, src: it.src }));
+        else for (let k = i; k < n; k++) out.push(j.send[k]);
+        i = n;
+      }
+      j.total += out.length - j.send.length;
+      j.send = out;
+      return true;
     }
 
     async resume(penDownLines) {
