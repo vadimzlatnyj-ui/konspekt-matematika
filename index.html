@@ -81,7 +81,12 @@
         <label>Номер первой страницы <input type="number" id="firstPage" step="1" min="1"></label>
         <label>Начать с клетки № (сверху) <input type="number" id="startRow" step="1" min="1"></label>
       </div>
-      <p class="hint">«Начать с клетки» — если страница уже частично исписана: первая строка опустится на нужную клетку.</p>
+      <div class="row">
+        <label>Начать с отступа слева, мм (0 — от поля) <input type="number" id="startLeft" step="5" min="0"></label>
+        <button type="button" id="startReset" title="Начать текст как обычно: с первой клетки и от поля">↺ Как обычно</button>
+      </div>
+      <p class="hint">«Начать с клетки» — если страница уже частично исписана: первая строка опустится на нужную клетку.
+        То же можно сделать мышью: на листе дважды щёлкните по зелёному уголку «начало текста» и перетащите его.</p>
     </details>
 
     <details open>

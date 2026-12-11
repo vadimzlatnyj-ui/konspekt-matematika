@@ -262,6 +262,11 @@
     };
     const newPage = () => {
       page = { index: pages.length, strokes: [], lineOf: [], baselines: [], lines: 0, margins: marginsFor(pages.length) };
+      // первая страница: текст можно начать с любого места по горизонтали (уголок «начало текста» на листе)
+      if (page.index === 0 && +opt.startLeft > 0) {
+        page.marginLine = page.margins;   // красная линия поля остаётся на месте
+        page.margins = { left: Math.min(+opt.startLeft, opt.pageW - page.margins.right - 10), right: page.margins.right };
+      }
       pages.push(page);
       baseline = opt.marginTop; prevDesc = 0; lineOnPage = 0;
     };

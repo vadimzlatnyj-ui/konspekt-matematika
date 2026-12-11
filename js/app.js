@@ -59,7 +59,7 @@
     header: 'G21 ; миллиметры\nG90 ; абсолютные координаты',
     betweenPages: 'G0 X{startX} Y{startY}\nM0 ; Страница {page} готова. Переверните лист и продолжите',
     footer: 'M2',
-    decimals: 2, joinDistance: 0.1, order: 'lines', startX: 0, startY: 0, startRow: 1,
+    decimals: 2, joinDistance: 0.1, order: 'lines', startX: 0, startY: 0, startRow: 1, startLeft: 0,
     spread: false, spineGap: 12, spreadStart: 'left', spreadMargins: 'outer', fontSel: 'builtin', fontMathMode: 'digits', font2Sel: '', font2Ratio: 50, jitter: 0,
     originCorner: 'bl', homeCorner: 'nb', graphFrame: false, graphNumber: false, graphTable: true, cfgVer: 3, graphPrefix: 'Рис.', graphStart: 1,
   };
@@ -95,7 +95,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
 
   const NUM = ['pageW', 'pageH', 'cell', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'firstPage',
     'offsetX', 'offsetY', 'rotation', 'bedW', 'bedH', 'capHeight', 'linePitch', 'letterSpacing', 'wordSpacing',
-    'slant', 'indent', 'fracScale', 'scriptScale', 'feedDraw', 'feedTravel', 'penDelay', 'decimals', 'joinDistance', 'startX', 'startY', 'startRow', 'spineGap', 'font2Ratio', 'jitter', 'penUpVal', 'penDownVal', 'penExtra', 'graphStart'];
+    'slant', 'indent', 'fracScale', 'scriptScale', 'feedDraw', 'feedTravel', 'penDelay', 'decimals', 'joinDistance', 'startX', 'startY', 'startRow', 'startLeft', 'spineGap', 'font2Ratio', 'jitter', 'penUpVal', 'penDownVal', 'penExtra', 'graphStart'];
   const BOOL = ['mirrorMargins', 'snapToGrid', 'mirrorX', 'mirrorY', 'centerDisplay', 'travelG0', 'spread', 'graphFrame', 'graphNumber', 'graphTable'];
   const STR = ['spreadMargins', 'font2Sel', 'fontMathMode', 'graphPrefix', 'originCorner', 'homeCorner', 'fontSel', 'fw', 'baud', 'spreadStart', 'order', 'preset', 'penPreset', 'penUp', 'penDown', 'header', 'betweenPages', 'footer'];
 
@@ -335,6 +335,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
       result = { pages: [{ strokes: [], margins: { left: cfg.marginLeft, right: cfg.marginRight } }], warnings: ['Ошибка вёрстки: ' + e.message] };
     }
     sheets = buildSheets(result.pages);
+    if (window.__cornerSettled) window.__cornerSettled();
     if (pageIdx >= sheets.length) pageIdx = sheets.length - 1;
     if (pageIdx < 0) pageIdx = 0;
     // проверка выхода за стол
@@ -476,7 +477,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(fx, fy); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#16a34a';
       ctx.beginPath(); ctx.arc(fx, fy, R * 0.6, 0, 2 * Math.PI); ctx.fill();
-      label('1-й штрих', fx, fy, '#15803d');
+      if (!cornerPos()) label('1-й штрих', fx, fy, '#15803d');   // на первом листе начало показывает уголок
     }
     // текущее положение ручки при симуляции
     if (simMode) drawPen(ctx, k, pen[0], pen[1], down, !!opts.yUp);
@@ -580,6 +581,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (zoom.z > 1.0001) { ctx.fillStyle = '#e5e7eb'; ctx.fillRect(0, 0, c.width, c.height); }
     ctx.setTransform(k * dpr, 0, 0, k * dpr, ox * dpr, oy * dpr);
+    zoom.view = { k, ox, oy };
     $('zoomVal').textContent = Math.round(zoom.z * 100) + '%';
     return { ctx, k };
   }
@@ -630,7 +632,67 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
       } else setZoom(zoom.z * factor, cx, cy);
     }, { passive: false });
     let drag = null;
+    // ----- уголок «начало текста» -----
+    const toMM = e => { const r = c.getBoundingClientRect(), v = zoom.view; return v ? [(e.clientX - r.left - v.ox) / v.k, (e.clientY - r.top - v.oy) / v.k] : [0, 0]; };
+    const onCorner = e => {
+      const cp = cornerPos(); if (!cp || !zoom.view) return false;
+      const K = zoom.view.k, [mx, my] = toMM(e);
+      const dx = (mx - cp.x) * K + 3, dy = (my - cp.y) * K + 3;   // в экранных пикселях от вершины уголка
+      // вершина и обе стрелки
+      return Math.hypot(dx, dy) < 16 || (Math.abs(dy) < 7 && dx > 0 && dx < 38) || (Math.abs(dx) < 7 && dy > 0 && dy < 30);
+    };
+    const locked = () => $('startRow').disabled;   // во время печати настройки закрыты
+    const cornerOff = () => { corner.armed = false; corner.drag = null; corner.temp = null; c.style.cursor = zoom.z > 1.0001 ? 'grab' : ''; draw(); };
+    /** Положение уголка → «начать с клетки» и «отступ слева» */
+    const cornerApply = ([mx, my], cp) => {
+      const W = cfg.pageW, cl = cfg.cell || 5, grid = cfg.snapToGrid && cfg.cell > 0;
+      const right = cp.page.margins.right;
+      let x = Math.max(0, Math.min(W - right - 10, mx - cp.dx));
+      let y = Math.max(cfg.marginTop, Math.min(cfg.pageH - cfg.marginBottom - cl, my));
+      if (grid) { x = Math.round(x / cl) * cl; y = cfg.marginTop + Math.round((y - cfg.marginTop) / cl) * cl; }
+      else { x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; }
+      corner.temp = [x, y];
+      const row = Math.round(((y - cfg.marginTop) / cl + 1) * 100) / 100;
+      $('startRow').value = row; $('startLeft').value = x > 0 ? x : 0;
+      schedule();
+    };
+    c.addEventListener('dblclick', e => {
+      if (onCorner(e) && !locked()) {
+        e.stopImmediatePropagation();
+        corner.armed = !corner.armed; corner.drag = null; corner.temp = null;
+        c.style.cursor = corner.armed ? 'move' : (zoom.z > 1.0001 ? 'grab' : '');
+        if (corner.armed) logLine('Уголок «начало текста»: тяните мышью; Esc или двойной щелчок — готово.', 'info');
+        draw();
+      }
+    });
     c.addEventListener('mousedown', e => {
+      if (!corner.armed) return;
+      if (locked()) { cornerOff(); return; }
+      const cp = cornerPos();
+      if (onCorner(e) && cp) {
+        corner.drag = { start: { row: $('startRow').value, left: $('startLeft').value } };
+        e.preventDefault(); e.stopImmediatePropagation();
+        cornerApply(toMM(e), cp); draw();
+      } else cornerOff();                           // щелчок мимо уголка — закончить
+    });
+    window.addEventListener('mousemove', e => {
+      if (corner.drag) { const cp = cornerPos(); if (cp) { cornerApply(toMM(e), cp); draw(); } return; }
+      if (e.target !== c) { if (corner.hover) { corner.hover = false; draw(); } return; }
+      const h = onCorner(e) && !locked();
+      if (h !== !!corner.hover) { corner.hover = h; c.title = h ? 'Начало текста: строка пишется вправо →, следующие строки — вниз ↓. Дважды щёлкните, чтобы перетащить.' : ''; draw(); }
+      if (corner.armed) c.style.cursor = h ? 'move' : 'default';
+    });
+    window.addEventListener('mouseup', () => { if (corner.drag) { corner.drag = null; draw(); } });
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !corner.armed) return;
+      if (corner.drag) { $('startRow').value = corner.drag.start.row; $('startLeft').value = corner.drag.start.left; schedule(); }
+      cornerOff();
+    });
+    // после пересчёта листа уголок встаёт по настройкам
+    window.__cornerSettled = () => { if (!corner.drag) corner.temp = null; };
+    $('startReset').onclick = () => { $('startRow').value = 1; $('startLeft').value = 0; schedule(); };
+    c.addEventListener('mousedown', e => {
+      if (corner.armed) return;
       if (zoom.z <= 1.0001) return;
       drag = { x: e.clientX, y: e.clientY, px: zoom.px, py: zoom.py };
       c.style.cursor = 'grabbing'; e.preventDefault();
@@ -641,7 +703,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
       draw();
     });
     window.addEventListener('mouseup', () => { if (drag) { drag = null; c.style.cursor = zoom.z > 1.0001 ? 'grab' : ''; } });
-    c.addEventListener('dblclick', () => { zoom.z = 1; zoom.px = zoom.py = 0; draw(); c.style.cursor = ''; });
+    c.addEventListener('dblclick', () => { if (corner.armed) return; zoom.z = 1; zoom.px = zoom.py = 0; draw(); c.style.cursor = ''; });
     $('zoomIn').onclick = () => { if (zoom.z <= 1.0001) { const b = zoom.base; if (b) zoom.base = Object.assign({}, b, { W: Math.max(50, $('canvasWrap').clientWidth - 16), H: Math.max(50, $('canvasWrap').clientHeight - 16) }); } setZoom(zoom.z * 1.5); c.style.cursor = 'grab'; };
     $('zoomOut').onclick = () => { setZoom(zoom.z / 1.5); c.style.cursor = zoom.z > 1.0001 ? 'grab' : ''; };
     $('zoomFit').onclick = () => { zoom.z = 1; zoom.px = zoom.py = 0; draw(); c.style.cursor = ''; };
@@ -671,11 +733,11 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
         ctx.stroke();
       }
       if (part.page) {
-        const m = part.page.margins;
+        const m = part.page.margins, ml = part.page.marginLine || m;
         ctx.strokeStyle = '#e05252'; ctx.lineWidth = 1 / k;
         ctx.beginPath();
-        if (m.right >= m.left) { ctx.moveTo(W - m.right, 0); ctx.lineTo(W - m.right, H); }
-        else { ctx.moveTo(m.left, 0); ctx.lineTo(m.left, H); }
+        if (ml.right >= ml.left) { ctx.moveTo(W - ml.right, 0); ctx.lineTo(W - ml.right, H); }
+        else { ctx.moveTo(ml.left, 0); ctx.lineTo(ml.left, H); }
         ctx.stroke();
         ctx.setLineDash([2, 2]); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.6 / k;
         ctx.strokeRect(m.left, cfg.marginTop, W - m.left - m.right, H - cfg.marginTop - cfg.marginBottom);
@@ -700,6 +762,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     }
     drawSelection(ctx, k, q => q);
     drawBounds(ctx, k, q => q);
+    drawCorner(ctx, k);
     const inv = PlotGcode.makeTransform(G()).inverse;
     drawPath(ctx, k, {
       fromMachine: inv,
@@ -710,6 +773,51 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
         ctx.fillText(t, Math.min(x + 2, SW - w - 1), Math.max(y - 2, 4));
       },
     });
+  }
+
+  // ---------- уголок «начало текста»: откуда начинается письмо и куда оно пойдёт ----------
+  // двойной щелчок по уголку — его можно перетаскивать (сдвигается начало текста на первой странице)
+  const corner = { armed: false, drag: null, temp: null, hover: false };
+  /** Где начинается текст (мм в координатах листа/разворота) — только на листе с первой страницей */
+  function cornerPos() {
+    if ($('view').value !== 'page' || (live.active && live.page === pageIdx)) return null;
+    const sh = sheets[pageIdx]; if (!sh) return null;
+    const part = sh.parts.find(pt => pt.page && pt.no === 0);
+    if (!part) return null;
+    if (corner.temp) return { x: part.dx + corner.temp[0], y: corner.temp[1], dx: part.dx, page: part.page };
+    return { x: part.dx + part.page.margins.left, y: cfg.marginTop + Math.max(0, (+cfg.startRow || 1) - 1) * (cfg.cell || 5), dx: part.dx, page: part.page };
+  }
+  function drawCorner(ctx, k) {
+    const c = cornerPos(); if (!c) return;
+    const px = 1 / k;                                   // 1 экранный пиксель в мм
+    const col = corner.armed ? '#ea580c' : '#16a34a', dark = corner.armed ? '#9a3412' : '#15803d';
+    const L = 30 * px, a = 5 * px, g = 3 * px;          // уголок чуть снаружи от начала текста, чтобы не закрывать буквы
+    const x = c.x - g, y = c.y - g;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (corner.armed || corner.hover) {
+      ctx.fillStyle = corner.armed ? 'rgba(234,88,12,.14)' : 'rgba(22,163,74,.12)';
+      ctx.beginPath(); ctx.arc(x, y, 14 * px, 0, 2 * Math.PI); ctx.fill();
+    }
+    // уголок и стрелки: строка идёт вправо, следующие строки — вниз
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5 * px;
+    ctx.beginPath(); ctx.moveTo(x + L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + L * 0.75); ctx.stroke();
+    const head = (hx, hy, dx, dy) => {
+      ctx.beginPath(); ctx.moveTo(hx + dx * a, hy + dy * a);
+      ctx.lineTo(hx - dy * a * 0.7, hy + dx * a * 0.7); ctx.lineTo(hx + dy * a * 0.7, hy - dx * a * 0.7); ctx.closePath(); ctx.fill();
+    };
+    head(x + L, y, 1, 0); head(x, y + L * 0.75, 0, 1);
+    ctx.beginPath(); ctx.arc(x, y, 3 * px, 0, 2 * Math.PI); ctx.fill();
+    // подпись — только когда уголок активен или под мышью
+    if (corner.armed || corner.hover) {
+      const t = corner.armed ? (corner.drag ? 'отпустите, где начать' : 'тяните · Esc — готово') : 'начало текста · 2× щелчок — сдвинуть';
+      ctx.font = `bold ${11 * px}px sans-serif`; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(t).width;
+      const tx = Math.min(x + L + a + 4 * px, (cfg.spread ? G().pageW : cfg.pageW) - w - 2 * px), ty = y > 16 * px ? y - 10 * px : y + 12 * px;   // над уголком, чтобы не закрывать первую строку
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(tx - 2 * px, ty - 8 * px, w + 4 * px, 16 * px);
+      ctx.fillStyle = dark; ctx.fillText(t, tx, ty);
+    }
+    ctx.restore();
   }
 
   function drawBed(page) {
