@@ -69,7 +69,7 @@
    * Превращает сегменты в абзацы. Абзац — {kind:'para', tokens:[...]} | {kind:'display', box} | {kind:'blank'} | {kind:'pagebreak'}
    * tokens: {t:'box', box, glue:bool} | {t:'space'}
    */
-  function paragraphs(segs, opt) {
+  function paragraphs(segs, opt, tables) {
     const paras = [];
     let cur = null, nl = 1;
     const mopt = {
@@ -106,6 +106,8 @@
             paras.push({ kind: 'image', id: im[2], width: w ? +w[1] : 0, left: /слева|left/i.test(im[3]), hidden: touch() });
             cur = null; nl = 0; return;
           }
+          const tm = /^\[\[таблица (\d+)\]\]$/.exec(trimmed);
+          if (tm && tables && tables[+tm[1]]) { if (!tables[+tm[1]].rows.length) return; paras.push(tableBlock(tables[+tm[1]], mopt)); cur = null; nl = 0; return; }
           const gm = /^\[\s*(график|graph|plot)\s*[:：]?\s*(.*)\]$/i.exec(trimmed);
           if (gm) { paras.push({ kind: 'graph', spec: gm[2], hidden: touch() }); cur = null; nl = 0; return; }
           for (const part of line.split(/(\s+)/)) {
@@ -122,6 +124,41 @@
         paras.push({ kind: 'display', box: M.layoutMath(s.src.replace(/\n/g, ' '), mopt) });
         cur = null; nl = 0; // перевод строки сразу после формулы — просто конец её строки
       }
+    }
+    /** Таблица: ячейки → куски текста (коробки) по порядку, чтобы метки выделения срабатывали на своих местах */
+    function tableBlock(tb, mopt) {
+      const F = root.PlotFont;
+      // печать выделенного: строка таблицы выделена целиком — от первой | до последней (тогда печатаем и её сетку)
+      let vis = !(F && F.hiddenNow && F.hiddenNow());
+      const hiddenRows = [];
+      for (const { line, sep } of tb.raw) {
+        const a = line.indexOf('|'), z = line.lastIndexOf('|');
+        let full = true;
+        for (let i = 0; i < line.length; i++) {
+          if (line[i] === '\uE000') vis = true;
+          else if (line[i] === '\uE001') vis = false;
+          else if (i >= a && i <= z && !vis) full = false;
+        }
+        if (!sep) hiddenRows.push(!full);
+      }
+      const t = root.PlotTable.grid(tb.rows);
+      for (let r = 0; r < t.R; r++) for (let c = 0; c < t.C; c++) {
+        const o = t.cells[r][c];
+        if (!o.spanR) continue;
+        const toks = [];
+        for (const sg of segment(o.src + (o.tail || ''))) {
+          if (sg.type === 'text') {
+            for (const part of sg.src.split(/(\s+)/)) {
+              if (!part) continue;
+              if (/^\s+$/.test(part)) { toks.push({ t: 'space' }); continue; }
+              toks.push({ t: 'box', box: M.layoutTextWord(part, mopt) });
+            }
+          } else toks.push({ t: 'box', box: M.layoutMath(sg.src.replace(/\n/g, ' '), mopt) });
+        }
+        o.parts = chunks(toks, opt);
+        while (o.parts.length && o.parts[0] === null) o.parts.shift();
+      }
+      return { kind: 'table', t, hiddenRows };
     }
     const out = paras.filter(p => !(p.kind === 'para' && !p.tokens.length));
     // пустые строки в конце ничего не меняют; в начале — оставляем (это отступ сверху, который набрал пользователь)
@@ -195,7 +232,8 @@
     const s = opt.capHeight / 9;          // мм на единицу шрифта
     const slant = Math.tan((opt.slant || 0) * Math.PI / 180);
     const warnings = [];
-    const paras = paragraphs(segment(cleanMarkdown(text)), opt);
+    const tx = root.PlotTable ? root.PlotTable.extract(cleanMarkdown(text)) : { text: cleanMarkdown(text), tables: [] };
+    const paras = paragraphs(segment(tx.text), opt, tx.tables);
 
     const pages = [];
     let page = null;
@@ -204,6 +242,7 @@
     let lineOnPage = 0;
     let graphNo = 0;      // сколько графиков уже пронумеровано
     let graphSeed = 0;    // номер графика для «небрежности»
+    let tableSeed = 0;
 
     const marginsFor = idx => {
       // поле с красной линией — большее из двух чисел «Поле слева» / «Поле справа», другое — у другого края
@@ -325,6 +364,42 @@
           if (nx + g.w <= opt.pageW - page.margins.right + 0.01 || nx <= x) x = nx;
         }
         for (const st of g.strokes) { const t = st.map(([px, py]) => [x + px, y - py]); if (p.hidden) t.push([NaN, NaN]); page.strokes.push(t); page.lineOf.push(page.lines); }
+        continue;
+      }
+      if (p.kind === 'table') {
+        if (!page) newPage();
+        const c = opt.cell || 0;
+        // левый край таблицы — на линии клеток
+        const leftOf = m => (c ? Math.ceil(m.left / c - 1e-6) * c : m.left);
+        const left = () => leftOf(page.margins);
+        // ширина — по более узкой из этой и следующей страницы (таблица может перейти на страницу с полем с другой стороны)
+        const room = Math.min(...[page.index, page.index + 1].map(i => { const m = marginsFor(i); return opt.pageW - m.right - leftOf(m); }));
+        const T = root.PlotTable.layout(p.t, { availW: room, cell: c || 5, s, slant, letterGap: opt.letterSpacing, wordGap: opt.wordSpacing, capHeight: opt.capHeight, hiddenRows: p.hiddenRows });
+        warnings.push(...T.warnings);
+        const jit = root.PlotFont && root.PlotFont.getJitter ? root.PlotFont.getJitter() : 0;
+        const seed = 501 + (tableSeed++) * 37;
+        const bottomLimit = () => opt.pageH - opt.marginBottom + 0.01;
+        let prevBottom = null;
+        T.groups.forEach((g, gi) => {
+          let top, contig = false;
+          if (prevBottom != null && prevBottom + g.h <= bottomLimit()) {
+            // продолжение таблицы на той же странице — вплотную, общую линию второй раз не рисуем
+            top = prevBottom; contig = true;
+            baseline = top + g.h; prevDesc = 0; lineOnPage++; page.lines++;
+            page.baselines.push({ y: baseline, asc: g.h, desc: 0 });
+          } else {
+            if (prevBottom != null) newPage();
+            const y = placeLine(Math.max(0, g.h - 0.5), 0);
+            top = y - g.h;
+          }
+          if (g.h > opt.pageH - opt.marginTop - opt.marginBottom) warnings.push('Строка таблицы выше страницы — уменьшите текст в ней.');
+          const x = left();
+          let grid = (contig ? [] : g.top).concat(g.body);
+          // линии сетки — «от руки», если включена небрежность (текст уже «от руки» сам)
+          if (jit) grid = handDrawn(grid, jit, seed + gi);
+          for (const st of grid.concat(g.text)) { page.strokes.push(st.map(([px, py]) => [x + px, top + py])); page.lineOf.push(page.lines); }
+          prevBottom = top + g.h;
+        });
         continue;
       }
       if (p.kind === 'display') {

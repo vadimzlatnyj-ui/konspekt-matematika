@@ -195,19 +195,55 @@
       if (!out && !displays.length && !picsHere.length) lines.push('');
     }
 
+    /** Знак | в тексте ячейки (не в формуле) — \|, чтобы не разрезал ячейку */
+    const escPipes = t => t.split(/(\$[^$]*\$)/).map((x, i) => (i % 2 ? x : x.replace(/\|/g, '\\|'))).join('');
+    const valOf = el => { if (!el) return null; for (const a of el.attributes) if (a.localName === 'val') return a.value; return ''; };
+    /** Таблица Word → строки | … | … |  (< — объединена с левой ячейкой, ^ — с верхней) */
+    function table(tbl) {
+      const rows = [], after = [];
+      // строки и ячейки могут быть обёрнуты в элементы управления содержимым (sdt) — разворачиваем
+      const wrap = n => n === 'sdt' || n === 'sdtContent' || n === 'customXml';
+      const flat = (el, name) => kids(el).flatMap(c => (c.localName === name ? [c] : wrap(c.localName) ? flat(c, name) : []));
+      for (const tr of flat(tbl, 'tr')) {
+        const cells = [];
+        for (const tc of flat(tr, 'tc')) {
+          const pr = child(tc, 'tcPr');
+          const span = Math.max(1, +valOf(pr && child(pr, 'gridSpan')) || 1);
+          const vm = pr && child(pr, 'vMerge');
+          const cont = !!vm && valOf(vm) !== 'restart';
+          let txt = '^';
+          if (!cont) {
+            const save = lines.length;
+            // абзацы ячейки; вложенная таблица — просто текстом
+            const walkCell = el => {
+              for (const c of kids(el)) {
+                if (c.localName === 'p') paragraph(c);
+                else if (['tbl', 'tr', 'tc'].includes(c.localName) || wrap(c.localName)) walkCell(c);
+              }
+            };
+            walkCell(tc);
+            const got = lines.splice(save).filter(Boolean);
+            const parts = [];
+            for (const l of got) {
+              if (/^__IMG\d+__$/.test(l)) { after.push(l); continue; }   // рисунок из ячейки — после таблицы
+              const d = /^\$\$([\s\S]*)\$\$$/.exec(l);
+              parts.push(d ? `$${d[1]}$` : l);
+            }
+            txt = escPipes(parts.join(' ').replace(/\n/g, ' ').trim());
+            if (txt === '<' || txt === '^') txt = '\\' + txt;
+          }
+          cells.push(txt);
+          for (let k = 1; k < span; k++) cells.push(cont ? '^' : '<');
+        }
+        if (cells.length) rows.push('| ' + cells.join(' | ') + ' |');
+      }
+      lines.push(...rows, ...after);
+    }
+
     for (const el of kids(body)) {
       if (el.localName === 'p') paragraph(el);
-      else if (el.localName === 'tbl') {
-        for (const tr of el.getElementsByTagNameNS('*', 'tr')) {
-          const cells = Array.from(tr.getElementsByTagNameNS('*', 'tc')).map(tc => {
-            const save = lines.length;
-            for (const p of tc.getElementsByTagNameNS('*', 'p')) paragraph(p);
-            const txt = lines.splice(save).filter(Boolean).join(' ');
-            return txt;
-          });
-          lines.push(cells.join('   '));
-        }
-      } else if (el.localName === 'oMathPara' || el.localName === 'oMath') {
+      else if (el.localName === 'tbl') table(el);
+      else if (el.localName === 'oMathPara' || el.localName === 'oMath') {
         lines.push(`$$${omml(el).trim()}$$`);
       }
     }

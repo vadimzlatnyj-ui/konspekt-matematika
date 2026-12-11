@@ -858,6 +858,18 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
         schedule();
       } catch (err) { info.textContent = ''; alert('Не удалось вставить рисунок: ' + err.message); }
     };
+    $('tableBtn').onclick = () => {
+      // заготовка таблицы: с новой строки, курсор — в первую ячейку
+      const tpl = '| x | 1 | 2 | 3 |\n| y |  |  |  |';
+      const t = $('text'), pos = t.selectionStart ?? t.value.length;
+      const before = t.value.slice(0, pos), after = t.value.slice(pos);
+      const pre = before && !before.endsWith('\n') ? '\n' : '';
+      t.value = before + pre + tpl + (after.startsWith('\n') ? '' : '\n') + after;
+      t.focus();
+      const at = before.length + pre.length + 2;
+      t.setSelectionRange(at, at + 1);
+      schedule();
+    };
     $('demoBtn').onclick = () => {
       const cur = $('text').value.trim();
       if (cur && cur !== SAMPLE.trim() && !confirm('Заменить текущий текст демонстрационным примером?')) return;

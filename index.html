@@ -268,6 +268,7 @@
       <button id="redoBtn" type="button" title="Вернуть (Ctrl+Y)" disabled>↷</button>
       <button id="demoBtn" type="button" title="Вставить пример с формулами и графиками">📄 Пример</button>
       <label class="filebtn" title="Перенести конспект из файла Word (.docx), PDF или текстового файла">📥 Открыть Word / PDF<input type="file" id="docFile" accept=".docx,.pdf,.txt,.md,.tex,.doc,.png,.jpg,.jpeg"></label>
+      <button id="tableBtn" type="button" title="Вставить заготовку таблицы в место курсора">▦ Таблица</button>
       <label class="filebtn" title="Вставить картинку (PNG, JPG) в место курсора — она превратится в линии для ручки">🖼 Рисунок<input type="file" id="imgFile" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp"></label>
       <span id="docInfo" class="hint"></span>
       <span id="selInfo" class="hint"></span>
@@ -288,6 +289,11 @@
         <code>слева</code>, <code>без цифр</code>, <code>подписать</code>, <code>таблица -2 -1 0 1 2</code> (свои x для таблицы), <code>таблица снизу</code>, <code>без таблицы</code>, <code>название Парабола</code>, <code>рамка</code>, <code>номер 5</code>.<br>
         Функции: <code>sqrt abs sin cos tg ctg arcsin arctg ln lg log_2 exp</code>, <code>pi</code>, <code>e</code>, <code>|x|</code>,
         умножение можно не писать: <code>2x</code>, <code>3sin x</code>. По умолчанию 1 единица = 1 клетка.</p>
+      <p><b>Таблицы</b> — строки, которые начинаются с <code>|</code>, ячейки разделены <code>|</code>:<br>
+        <code>| x | -1 | 0 | 1 |</code><br><code>| $y=x^2$ | 1 | 0 | 1 |</code><br>
+        Рамка и сетка чертятся по клеткам тетради, ширина столбцов — по самому длинному тексту; длинный текст переносится внутри ячейки.
+        В ячейках можно писать формулы <code>$…$</code>. Объединить ячейку с левой — <code>&lt;</code>, с верхней — <code>^</code>.
+        Знак <code>|</code> в тексте ячейки — <code>\|</code> (в формуле <code>$|x|$</code> — как есть). Таблицы из Word переносятся сами.</p>
     </details>
   </section>
 
@@ -425,6 +431,7 @@
 <script src="js/images.js"></script>
 <script src="js/math.js"></script>
 <script src="js/graph.js"></script>
+<script src="js/table.js"></script>
 <script src="js/layout.js"></script>
 <script src="js/gcode.js"></script>
 <script src="js/serial.js"></script>

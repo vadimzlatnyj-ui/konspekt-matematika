@@ -1,13 +1,13 @@
 {
-  "version": "d9bd7ace8303",
-  "built": 1796811533787,
-  "date": "2026-12-09T10:18:53.787Z",
-  "notes": "На паузе можно менять ручку (поднято/опущено, ожидание, подача Z) и подачи — применяются при «Продолжить»",
+  "version": "851d1c95b22b",
+  "built": 1796969183754,
+  "date": "2026-12-11T06:06:23.754Z",
+  "notes": "Таблицы: | ячейка | ячейка | — рамка и сетка по клеткам, формулы в ячейках, объединение < и ^, перенос на другую страницу; таблицы из Word",
   "files": [
     {
       "path": "index.html",
-      "size": 31790,
-      "sha256": "2f18d6df97b62665dd9f89f6575c763b8f9669956ce40e81a6c2eec356ea3267"
+      "size": 32866,
+      "sha256": "6aa3a58f92e1c15e09f4e4a8ebb605832ec3339bfa3b770ceba923e8d3318939"
     },
     {
       "path": "css/style.css",
@@ -16,8 +16,8 @@
     },
     {
       "path": "js/app.js",
-      "size": 101082,
-      "sha256": "c008251120e1299cafffda41b1c504b7d8804f64bc522d5fb5122fd1b8d5a092"
+      "size": 101709,
+      "sha256": "8c13e1c62c755a5d20fa5a5ff99c420b60aee6ab2bb4a6b1f193c7b8989be779"
     },
     {
       "path": "js/customfont.js",
@@ -46,13 +46,13 @@
     },
     {
       "path": "js/importdoc.js",
-      "size": 18325,
-      "sha256": "d259659f442df429a53a74562aa6a26a9ccff61f69e86713e1365b1b2ef9d2a4"
+      "size": 20448,
+      "sha256": "e5bf35bf97ec377e5095be0d9df48e02c4e3b8cce8e669d5083ac93860a4a35c"
     },
     {
       "path": "js/layout.js",
-      "size": 19790,
-      "sha256": "24f2dbddda0f04e631e5cffc2e5a40bd58656b2fa230be0366879dbe82ae4712"
+      "size": 24465,
+      "sha256": "c22c733c03adfb263fa2ad16264706544a1b6536b30595fe4ba51d0d0f784d46"
     },
     {
       "path": "js/math.js",
@@ -63,6 +63,11 @@
       "path": "js/serial.js",
       "size": 20298,
       "sha256": "8d899171f2914bd9cb6352dfede9fbdaa18aeced38a179f9c3fccf0fb6f4ad7d"
+    },
+    {
+      "path": "js/table.js",
+      "size": 13262,
+      "sha256": "46f27fd7feb0c259e285adf011c59eec6823dff8ec0ec43907c558dc7d009430"
     },
     {
       "path": "js/vendor/opentype.LICENSE",
