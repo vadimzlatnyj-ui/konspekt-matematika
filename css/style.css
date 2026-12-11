@@ -123,3 +123,10 @@ details.sub summary { font-weight: 500; font-size: 12px; color: #4b5563; }
 /* пауза печати: поля, которые можно менять */
 #settings.held input:not(:disabled), #settings.held select:not(:disabled) { outline: 2px solid #22c55e; outline-offset: 1px; }
 .pausehint { background: #dcfce7; color: #166534; padding: 6px 8px; border-radius: 6px; }
+
+/* инструкция «Как поставить тетрадь» */
+.howto { background: #f0f9ff; border-radius: 6px; padding: 4px 8px; margin: 6px 0; }
+.howto summary { font-weight: 600; cursor: pointer; }
+.howto ol { margin: 2px 0 6px; padding-left: 20px; }
+.howto li, .howto p { font-size: 12px; line-height: 1.4; margin: 3px 0; }
+.howto .howHead { font-weight: 600; color: #075985; margin-top: 8px; }

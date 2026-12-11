@@ -966,6 +966,12 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
         schedule();
       } catch (err) { info.textContent = ''; alert('Не удалось вставить рисунок: ' + err.message); }
     };
+    // ссылка из настроек: раскрыть панель плоттера и инструкцию
+    $('howtoLink').onclick = e => {
+      e.preventDefault();
+      $('printPanel').open = true; $('howtoNb').open = true;
+      $('howtoNb').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     $('tableBtn').onclick = () => {
       // заготовка таблицы: с новой строки, курсор — в первую ячейку
       const tpl = '| x | 1 | 2 | 3 |\n| y |  |  |  |';
