@@ -984,6 +984,37 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
       t.setSelectionRange(at, at + 1);
       schedule();
     };
+    // Черта над буквой («не A»): к каждой выделенной букве — сплошная черта U+0305, подряд они сливаются в одну.
+    // Без выделения — буква перед курсором. Если черта уже есть — убираем.
+    $('barBtn').onclick = () => {
+      const t = $('text'), v = t.value;
+      let a = t.selectionStart ?? v.length, b = t.selectionEnd ?? a;
+      const isMark = ch => /[\u0304\u0305]/.test(ch);
+      if (a === b) { // буква перед курсором (вместе с её чертой)
+        while (a > 0 && isMark(v[a - 1])) a--;
+        if (a > 0) a--;
+        while (b < v.length && isMark(v[b])) b++;
+      }
+      while (b < v.length && isMark(v[b])) b++;
+      const part = v.slice(a, b);
+      if (!part.trim()) { t.focus(); return; }
+      const letters = Array.from(part.replace(/[\u0304\u0305]/g, ''));
+      const had = /[\u0304\u0305]/.test(part);
+      const res = had ? letters.join('') : letters.map(ch => /\s/.test(ch) ? ch : ch + '\u0305').join('');
+      t.focus();
+      t.setSelectionRange(a, b);
+      if (!document.execCommand('insertText', false, res)) t.setRangeText(res, a, b, 'end');
+      t.setSelectionRange(a, a + res.length);
+      schedule();
+    };
+    $('symSel').onchange = () => {
+      const val = $('symSel').value; $('symSel').value = '';
+      if (!val) return;
+      const t = $('text');
+      t.focus();
+      if (!document.execCommand('insertText', false, val)) { t.setRangeText(val, t.selectionStart, t.selectionEnd, 'end'); }
+      schedule();
+    };
     $('demoBtn').onclick = () => {
       const cur = $('text').value.trim();
       if (cur && cur !== SAMPLE.trim() && !confirm('Заменить текущий текст демонстрационным примером?')) return;

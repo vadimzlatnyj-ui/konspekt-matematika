@@ -59,7 +59,7 @@
     leftrightarrow: '↔', Rightarrow: '⇒', Longrightarrow: '⇒', implies: '⇒', Leftarrow: '⇐',
     Leftrightarrow: '⇔', Longleftrightarrow: '⇔', iff: '⇔', uparrow: '↑', downarrow: '↓', mapsto: '→',
     in: '∈', notin: '∉', ni: '∋', subset: '⊂', supset: '⊃', subseteq: '⊆', supseteq: '⊇',
-    cup: '∪', cap: '∩', forall: '∀', exists: '∃', emptyset: '∅', varnothing: '∅',
+    cup: '∪', cap: '∩', complement: '∁', nsubset: '⊄', smallsetminus: '∖', forall: '∀', exists: '∃', emptyset: '∅', varnothing: '∅',
     angle: '∠', perp: '⊥', parallel: '∥', triangle: '△', partial: '∂', nabla: '∇',
     neg: '¬', lnot: '¬', land: '∧', wedge: '∧', lor: '∨', vee: '∨',
     langle: '⟨', rangle: '⟩', lfloor: '⌊', rfloor: '⌋', lceil: '⌈', rceil: '⌉',
@@ -70,9 +70,9 @@
     lt: '<', gt: '>', colon: ':', bullet: '•', S: '§',
   };
 
-  const BIN = new Set(['+', '−', '×', '·', '÷', '±', '∓', '∪', '∩', '∧', '∨', '*', '\\']);
+  const BIN = new Set(['+', '−', '×', '·', '÷', '±', '∓', '∪', '∩', '∖', '∧', '∨', '*', '\\']);
   const REL = new Set(['=', '<', '>', '≤', '≥', '≠', '≈', '≡', '~', '∝', '→', '←', '↔', '⇒', '⇐', '⇔',
-    '∈', '∉', '∋', '⊂', '⊃', '⊆', '⊇', '∥', '⊥', ':', '↑', '↓']);
+    '∈', '∉', '∋', '⊂', '⊃', '⊆', '⊇', '⊄', '∥', '⊥', ':', '↑', '↓']);
   const PUNCT = new Set([',', ';']);
   const OPENERS = { '(': ')', '[': ']', '{': '}', '⟨': '⟩', '⌊': '⌋', '⌈': '⌉' };
   const CLOSERS = new Set(Object.values(OPENERS));
@@ -383,7 +383,7 @@
           return { box: this.parseArg(), kind: 'ord' };
         case 'mathbb': {
           const s = this.rawGroup().trim();
-          const m = { N: 'ℕ', Z: 'ℤ', Q: 'ℚ', R: 'ℝ', C: 'ℂ' };
+          const m = { N: 'ℕ', Z: 'ℤ', Q: 'ℚ', R: 'ℝ', C: 'ℂ', P: 'ℙ' };
           if (s.length === 1 && m[s]) return { box: glyphBox(m[s]), kind: 'ord' };
           return { box: this.textBox(s), kind: 'ord' };
         }
@@ -531,7 +531,8 @@
         pushS(out, [[x0 + w - 1.3, y + 0.8], [x0 + w, y], [x0 + w - 1.3, y - 0.8]]);
         out.asc = Math.max(out.asc, y + 0.8); break;
       case 'bar':
-        pushS(out, [[x0, y], [x0 + w, y]]); out.asc = Math.max(out.asc, y); break;
+        // чуть короче буквы, чтобы черты соседних букв (Ā B̄) не сливались в одну
+        pushS(out, [[x0 + 0.5, y], [x0 + w - 0.5, y]]); out.asc = Math.max(out.asc, y); break;
       case 'hat':
         pushS(out, [[mid - 1.6, y - 0.2], [mid, y + 1.2], [mid + 1.6, y - 0.2]]); out.asc = Math.max(out.asc, y + 1.2); break;
       case 'tilde':
@@ -616,8 +617,51 @@
   const SUBS = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', '₊': '+', '₋': '-', '₍': '(', '₎': ')', 'ₙ': 'n', 'ₓ': 'x', 'ᵢ': 'i', 'ₖ': 'k', 'ₐ': 'a', 'ₘ': 'm' };
   const ESC = { '\\': '\\backslash ', '{': '\\lbrace ', '}': '\\rbrace ', '^': '\\caret ', '_': '\\underscore ', '&': '\\amp ', '~': '\\tildechar ' };
 
+  // Надстрочные знаки (комбинируемые юникод-символы после буквы): Ā — «не A» в теории вероятностей.
+  // U+0305 (сплошная черта) над несколькими буквами подряд сливается в одну черту: A̅B̅ → черта над AB;
+  // U+0304 (макрон) — у каждой буквы своя черта: ĀB̄ = «не A и не B».
+  const COMB = { '\u0304': 'bar', '\u0305': 'overline', '\u0302': 'hat', '\u0303': 'tilde', '\u0307': 'dot',
+    '\u0308': 'ddot', '\u20D7': 'vec', '\u0332': 'underline', '\u0331': 'underline' };
+  // готовые буквы с чертой (Ā ā Ē …) раскладываем на букву + черту
+  const PRE_BAR = /[\u0100\u0101\u0112\u0113\u012A\u012B\u014C\u014D\u016A\u016B\u0232\u0233\u01E2\u01E3\u04E2\u04E3\u04EE\u04EF]/g;
+  function splitBars(str) {
+    return str.replace(PRE_BAR, c => c.normalize('NFD').replace(/\u0304/, '') + '\u0304');
+  }
+
+  /** Переводит буквы с надстрочными знаками в \bar{…}, \overline{…}, \hat{…}… (esc — как писать сам символ) */
+  function combToTex(chars, esc) {
+    const out = [];
+    for (let i = 0; i < chars.length; i++) {
+      const c = chars[i];
+      if (COMB[c]) continue; // знак без буквы — пропускаем
+      let j = i + 1; const marks = [];
+      while (j < chars.length && COMB[chars[j]]) marks.push(COMB[chars[j++]]);
+      if (!marks.length) { out.push(esc(c)); continue; }
+      // сплошная черта над несколькими буквами подряд — одна общая
+      let body = esc(c), end = j;
+      if (marks.length === 1 && marks[0] === 'overline') {
+        while (end + 1 < chars.length && chars[end + 1] === '\u0305' && !COMB[chars[end]]) {
+          body += esc(chars[end]); end += 2;
+        }
+      }
+      for (const m of marks) body = '\\' + m + '{' + body + '}';
+      out.push(body);
+      i = end - 1;
+    }
+    return out;
+  }
+  const hasComb = s => /[\u0300-\u036F\u20D7]|[\u0100\u0101\u0112\u0113\u012A\u012B\u014C\u014D\u016A\u016B\u0232\u0233\u01E2\u01E3\u04E2\u04E3\u04EE\u04EF]/.test(s);
+
   /** Переводит слово обычного текста (с юникод-индексами и √) в разметку для парсера */
   function textWordToTex(word) {
+    if (hasComb(word)) {
+      // буквы с чертой и т. п. — сразу в разметку, остальное как обычно («й», «ё» собираем обратно через NFC)
+      return combToTex(Array.from(splitBars(word.normalize('NFC'))), ch => textWordToTex0(ch)).join('');
+    }
+    return textWordToTex0(word);
+  }
+
+  function textWordToTex0(word) {
     const chars = Array.from(word);
     let out = '';
     for (let i = 0; i < chars.length; i++) {
@@ -654,6 +698,8 @@
   }
 
   function layoutMath(src, opt) {
+    // буквы с надстрочными знаками (Ā, A̅) в формуле — как \bar{A}, \overline{A}
+    if (hasComb(src)) src = combToTex(Array.from(splitBars(src.normalize('NFC'))), ch => ch).join('');
     const p = new Parser(src, Object.assign({}, opt, { textMode: false }));
     return p.parseRow(null);
   }

@@ -1,13 +1,13 @@
 {
-  "version": "237a602736c6",
-  "built": 1796970876645,
-  "date": "2026-12-11T06:34:36.645Z",
-  "notes": "Инструкция «📘 Как поставить тетрадь» в панели плоттера",
+  "version": "01fb5167c761",
+  "built": 1797229859192,
+  "date": "2026-12-14T06:30:59.192Z",
+  "notes": "Теорвер: черта над буквой (не A), кнопка «Ā Черта», список значков и готовых формул",
   "files": [
     {
       "path": "index.html",
-      "size": 38161,
-      "sha256": "21b12b539b7141a14873168516d253fd11151ca540a0aac7728257dcd6072e70"
+      "size": 42663,
+      "sha256": "56cf65bf39029ab93aec4677554877bf6e666f86715b09b328d0a4599236df44"
     },
     {
       "path": "css/style.css",
@@ -16,8 +16,8 @@
     },
     {
       "path": "js/app.js",
-      "size": 109818,
-      "sha256": "55f121093da9c880f9873fe660c3d5282c544b3f450d1f1b718c5c2f2b85eccd"
+      "size": 111450,
+      "sha256": "66a56452cdb982442b3861845ba4314faa1a352d45fcdf32e7730dea17084012"
     },
     {
       "path": "js/customfont.js",
@@ -26,8 +26,8 @@
     },
     {
       "path": "js/font.js",
-      "size": 20935,
-      "sha256": "24d63344f0a3974211b7462e9cdf52ddfd5d523868f0bfbe8099e4f24df147bf"
+      "size": 21388,
+      "sha256": "4b89618bd50803ff6421dfc06285425cdca78ec32e03e2c1ea66b3a3cec84ac2"
     },
     {
       "path": "js/gcode.js",
@@ -56,8 +56,8 @@
     },
     {
       "path": "js/math.js",
-      "size": 29988,
-      "sha256": "706f350a74cbd02127d1d6dc90f397251af485ea8d498d834d8669921a2b1343"
+      "size": 33099,
+      "sha256": "a71352e896ae648c9217d22818ecd7f467c14d084582f6b8b703671d00f216fe"
     },
     {
       "path": "js/serial.js",

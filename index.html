@@ -276,6 +276,44 @@
       <button id="demoBtn" type="button" title="Вставить пример с формулами и графиками">📄 Пример</button>
       <label class="filebtn" title="Перенести конспект из файла Word (.docx), PDF или текстового файла">📥 Открыть Word / PDF<input type="file" id="docFile" accept=".docx,.pdf,.txt,.md,.tex,.doc,.png,.jpg,.jpeg"></label>
       <button id="tableBtn" type="button" title="Вставить заготовку таблицы в место курсора">▦ Таблица</button>
+      <button id="barBtn" type="button" title="Черта над буквой — «не A» (противоположное событие). Выделите букву или несколько букв и нажмите: над выделенным будет одна общая черта. Без выделения — черта над буквой перед курсором. Нажать ещё раз — убрать черту.">Ā Черта</button>
+      <select id="symSel" title="Вставить значок в место курсора">
+        <option value="">Σ Значки…</option>
+        <optgroup label="События и множества">
+          <option value="∪">∪ сумма (объединение)</option>
+          <option value="∩">∩ произведение (пересечение)</option>
+          <option value="∅">∅ невозможное событие</option>
+          <option value="Ω">Ω достоверное событие</option>
+          <option value="ω">ω элементарный исход</option>
+          <option value="⊂">⊂ влечёт (содержится)</option>
+          <option value="⊆">⊆</option>
+          <option value="∈">∈ принадлежит</option>
+          <option value="∉">∉ не принадлежит</option>
+          <option value="∖">∖ разность</option>
+        </optgroup>
+        <optgroup label="Вероятности (формулы)">
+          <option value="$P(\overline{A}) = 1 - P(A)$">P(Ā) = 1 − P(A)</option>
+          <option value="$P(A|B) = \frac{P(AB)}{P(B)}$">P(A|B) — условная</option>
+          <option value="$P(A+B) = P(A) + P(B) - P(AB)$">P(A+B) — сложение</option>
+          <option value="$P(AB) = P(A) \cdot P_A(B)$">P(AB) — умножение</option>
+          <option value="$C_n^k = \frac{n!}{k!\,(n-k)!}$">Cₙᵏ — сочетания</option>
+          <option value="$A_n^k = \frac{n!}{(n-k)!}$">Aₙᵏ — размещения</option>
+          <option value="$P_n = n!$">Pₙ = n! — перестановки</option>
+          <option value="$P_n(k) = C_n^k p^k q^{n-k}$">Бернулли</option>
+          <option value="$P(A) = \sum_{i=1}^{n} P(H_i) \cdot P(A|H_i)$">Полная вероятность</option>
+          <option value="$P(H_i|A) = \frac{P(H_i) \cdot P(A|H_i)}{P(A)}$">Байес</option>
+          <option value="$M(X) = \sum x_i p_i$">M(X) — мат. ожидание</option>
+          <option value="$D(X) = M(X^2) - M^2(X)$">D(X) — дисперсия</option>
+          <option value="$\sigma(X) = \sqrt{D(X)}$">σ(X) — ср. кв. отклонение</option>
+        </optgroup>
+        <optgroup label="Прочее">
+          <option value="≤">≤</option><option value="≥">≥</option><option value="≠">≠</option><option value="≈">≈</option>
+          <option value="·">·</option><option value="±">±</option><option value="→">→</option><option value="⇒">⇒</option>
+          <option value="∞">∞</option><option value="∑">∑</option><option value="√">√</option><option value="°">°</option>
+          <option value="α">α</option><option value="β">β</option><option value="λ">λ</option><option value="μ">μ</option>
+          <option value="σ">σ</option><option value="φ">φ</option><option value="ε">ε</option><option value="π">π</option>
+        </optgroup>
+      </select>
       <label class="filebtn" title="Вставить картинку (PNG, JPG) в место курсора — она превратится в линии для ручки">🖼 Рисунок<input type="file" id="imgFile" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp"></label>
       <span id="docInfo" class="hint"></span>
       <span id="selInfo" class="hint"></span>
@@ -289,6 +327,12 @@
         \begin{cases} \begin{pmatrix} \begin{aligned}</code>, греческие буквы <code>\alpha … \Omega</code>, знаки
         <code>\cdot \times \pm \le \ge \ne \approx \infty \to \Rightarrow \in \cup \cap \angle \perp \parallel \degree</code>.
         В обычном тексте понимаются и юникод-символы: <code>x² √2 ≤ ≠ π α →</code>.</p>
+      <p><b>Теория вероятностей.</b> «Не A» (черта над буквой) — кнопка <b>Ā Черта</b>: выделите букву и нажмите.
+        Выделили несколько букв — одна общая черта (<code>A̅B̅</code> = «не (A и B)»), а чтобы черта была над каждой
+        буквой отдельно (<code>Ā·B̄</code> = «не A и не B»), нажимайте кнопку для каждой буквы. Работает и с русскими буквами (А̅, В̅),
+        и внутри формул. В формулах так же: <code>\overline{A}</code>, <code>\bar A</code>, <code>P(A|B)</code>, <code>C_n^k</code>,
+        <code>A_n^k</code>, <code>\cup \cap \varnothing \Omega \subset \complement</code>.
+        Готовые формулы (условная, полная вероятность, Байес, Бернулли, M(X), D(X)) — в списке <b>Σ Значки…</b>.</p>
       <p><b>Графики</b> — отдельной строкой:<br>
         <code>[график: y = x^2 - 2x; x от -3 до 4; y от -2 до 8]</code><br>
         Несколько функций: <code>y = sin x; y = cos x</code>. Ещё можно: <code>точки (1; -1) (3; 3)</code>,
