@@ -1,13 +1,13 @@
 {
-  "version": "01fb5167c761",
-  "built": 1797229859192,
-  "date": "2026-12-14T06:30:59.192Z",
-  "notes": "Теорвер: черта над буквой (не A), кнопка «Ā Черта», список значков и готовых формул",
+  "version": "7f7cb1c6a244",
+  "built": 1797230087163,
+  "date": "2026-12-14T06:34:47.163Z",
+  "notes": "Дроби одним знаком ½ ⅓ ¼ ¾ и степени x² — обычными цифрами шрифта",
   "files": [
     {
       "path": "index.html",
-      "size": 42663,
-      "sha256": "56cf65bf39029ab93aec4677554877bf6e666f86715b09b328d0a4599236df44"
+      "size": 43628,
+      "sha256": "0395197711c1df72ad6ad1001dd4d7f757ba9503a64204d7bda5e2fd8367670d"
     },
     {
       "path": "css/style.css",
@@ -26,8 +26,8 @@
     },
     {
       "path": "js/font.js",
-      "size": 21388,
-      "sha256": "4b89618bd50803ff6421dfc06285425cdca78ec32e03e2c1ea66b3a3cec84ac2"
+      "size": 21299,
+      "sha256": "538353faafd234717e39760eb031643e9e1c35faf9cc4845e8cbecde5d4b2bb5"
     },
     {
       "path": "js/gcode.js",
@@ -56,8 +56,8 @@
     },
     {
       "path": "js/math.js",
-      "size": 33099,
-      "sha256": "a71352e896ae648c9217d22818ecd7f467c14d084582f6b8b703671d00f216fe"
+      "size": 35330,
+      "sha256": "bc7c3968618e380439fe7999ab343843ba0de75ccf74488c071790823d726eec"
     },
     {
       "path": "js/serial.js",

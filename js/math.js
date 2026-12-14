@@ -366,6 +366,16 @@
           const n = this.parseArg(), d = this.parseArg();
           return { box: fracBox(n, d, this.opt.fracScale, true), kind: 'ord' };
         }
+        case 'sfrac': case 'nicefrac': case 'slashfrac': { // дробь одним знаком «½»: цифры шрифта, уменьшенные, через косую черту
+          const k = 0.6;
+          const n = scaleBox(this.parseArg(), k), d = scaleBox(this.parseArg(), k);
+          const out = box(), sx = n.w + 0.3;
+          put(out, n, 0, 9 - n.asc);
+          pushS(out, [[sx, -0.3], [sx + 3, 9.3]]);
+          put(out, d, sx + 3.3, 0);
+          out.w = sx + 3.3 + d.w; out.asc = Math.max(out.asc, 9.3); out.desc = Math.max(out.desc, 0.3);
+          return { box: out, kind: 'ord' };
+        }
         case 'binom': case 'dbinom': case 'tbinom': {
           const n = this.parseArg(), d = this.parseArg();
           const f = fracBox(n, d, this.opt.fracScale, false);
@@ -615,6 +625,28 @@
   // ---------------- обычный текст ----------------
   const SUPS = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-', '⁽': '(', '⁾': ')', 'ⁿ': 'n', 'ˣ': 'x', 'ʸ': 'y', 'ᵃ': 'a', 'ᵏ': 'k', 'ⁱ': 'i', 'ᵐ': 'm' };
   const SUBS = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', '₊': '+', '₋': '-', '₍': '(', '₎': ')', 'ₙ': 'n', 'ₓ': 'x', 'ᵢ': 'i', 'ₖ': 'k', 'ₐ': 'a', 'ₘ': 'm' };
+  // дроби одним знаком: ½ ⅓ ¼ … — рисуются цифрами шрифта (а не отдельной буквой из файла шрифта)
+  const VULGAR = { '½': [1, 2], '⅓': [1, 3], '⅔': [2, 3], '¼': [1, 4], '¾': [3, 4], '⅕': [1, 5], '⅖': [2, 5], '⅗': [3, 5],
+    '⅘': [4, 5], '⅙': [1, 6], '⅚': [5, 6], '⅐': [1, 7], '⅛': [1, 8], '⅜': [3, 8], '⅝': [5, 8], '⅞': [7, 8], '⅑': [1, 9], '⅒': [1, 10] };
+  const sfracTex = c => '\\sfrac{' + VULGAR[c][0] + '}{' + VULGAR[c][1] + '}';
+  /** Степени и индексы юникодом (x², a₁) и дроби ½ — в разметку: степень пишется обычными цифрами шрифта, только меньше */
+  function scriptsToTex(str) {
+    const chars = Array.from(str);
+    let out = '';
+    for (let i = 0; i < chars.length; i++) {
+      const c = chars[i];
+      if (VULGAR[c]) { out += sfracTex(c); continue; }
+      if (SUPS[c] || SUBS[c]) {
+        const map = SUPS[c] ? SUPS : SUBS;
+        let t = '';
+        while (i < chars.length && map[chars[i]]) { t += map[chars[i]]; i++; }
+        i--;
+        out += (map === SUPS ? '^{' : '_{') + t + '}';
+      } else out += c;
+    }
+    return out;
+  }
+  const hasScripts = s => /[⁰¹²³⁴-⁹⁺⁻⁽⁾ⁿˣʸᵃᵏⁱᵐ₀-₉₊₋₍₎ₙₓᵢₖₐₘ½⅓⅔¼¾⅕-⅞⅐⅑⅒]/.test(s);
   const ESC = { '\\': '\\backslash ', '{': '\\lbrace ', '}': '\\rbrace ', '^': '\\caret ', '_': '\\underscore ', '&': '\\amp ', '~': '\\tildechar ' };
 
   // Надстрочные знаки (комбинируемые юникод-символы после буквы): Ā — «не A» в теории вероятностей.
@@ -666,6 +698,7 @@
     let out = '';
     for (let i = 0; i < chars.length; i++) {
       const c = chars[i];
+      if (VULGAR[c]) { out += sfracTex(c); continue; }
       if (SUPS[c] || SUBS[c]) {
         const map = SUPS[c] ? SUPS : SUBS;
         let s = '';
@@ -699,6 +732,8 @@
 
   function layoutMath(src, opt) {
     // буквы с надстрочными знаками (Ā, A̅) в формуле — как \bar{A}, \overline{A}
+    // x², a₁, ½ прямо в формуле — как x^{2}, a_{1}, \sfrac{1}{2}
+    if (hasScripts(src)) src = scriptsToTex(src);
     if (hasComb(src)) src = combToTex(Array.from(splitBars(src.normalize('NFC'))), ch => ch).join('');
     const p = new Parser(src, Object.assign({}, opt, { textMode: false }));
     return p.parseRow(null);
