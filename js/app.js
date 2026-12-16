@@ -401,6 +401,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     const n = sheets.length;
     const page = sheets[pageIdx];
     $('pageInfo').textContent = sheetTitle(pageIdx);
+    showToLive();
     const g = currentGcode();
     const all = PlotGcode.program(sheets, G(), null);
     const st = g.stats;
@@ -420,6 +421,13 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     sim.t = Infinity;
     $('simPos').value = 1000;
     draw();
+  }
+
+  /** Во время печати смотрим другую страницу — кнопка «↩ К печатаемой» и подсказка, какая печатается */
+  function showToLive() {
+    const away = live.active && live.page >= 0 && pageIdx !== live.page && !!sheets[live.page];
+    $('toLive').hidden = !away;
+    if (away) $('toLive').textContent = `↩ К печатаемой (${cfg.spread ? 'разворот ' + (live.page + 1) : 'стр. ' + (live.page + (+cfg.firstPage || 1))})`;
   }
 
   function draw() {
@@ -1074,8 +1082,11 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     $('penTestUp').onclick = () => testPen(true);
     $('penTestDown').onclick = () => testPen(false);
     ['penUp', 'penDown'].forEach(id => $(id).addEventListener('input', () => { $('penPreset').value = 'custom'; updatePenUI(false); }));
-    $('prev').onclick = () => { if (pageIdx > 0) { pageIdx--; render(); } };
-    $('next').onclick = () => { if (pageIdx < sheets.length - 1) { pageIdx++; render(); } };
+    // листать можно и во время печати: только смотрим, на печать это не влияет
+    const browse = i => { if (i < 0 || i >= sheets.length || i === pageIdx) return; pageIdx = i; if (live.active) live.follow = pageIdx === live.page; render(); };
+    $('prev').onclick = () => browse(pageIdx - 1);
+    $('next').onclick = () => browse(pageIdx + 1);
+    $('toLive').onclick = () => { live.follow = true; if (live.active && sheets[live.page]) { pageIdx = live.page; render(); } };
     $('showTravel').onchange = () => draw();
     $('showLines').onchange = () => draw();
     $('simPlay').onclick = toggleSim;
@@ -1118,7 +1129,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
   }
 
   // ---------- печать по USB ----------
-  const live = { active: false, page: -1, stroke: -1, pen: false, pos: null };
+  const live = { active: false, page: -1, stroke: -1, pen: false, pos: null, follow: true };
   let sender = null, drawQueued = false;
   const queueDraw = () => { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; if (path) draw(); }); };
 
@@ -1169,7 +1180,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     ['jogUp', 'jogDown', 'jogStart', 'setHome', 'nbCorner', 'zeroHere', 'flipX', 'flipY'].forEach(id => { $(id).disabled = !conn || busy; });
     document.querySelectorAll('.jb').forEach(b => { b.disabled = !conn || busy; });
     // во время печати нельзя менять текст и настройки — иначе картинка разойдётся с тем, что печатается
-    document.querySelectorAll('#settings input, #settings select, #settings textarea, #text, #prev, #next').forEach(el => { el.disabled = busy; });
+    document.querySelectorAll('#settings input, #settings select, #settings textarea, #text').forEach(el => { el.disabled = busy; });
     // на паузе можно менять то, что не трогает текст, его размер и положение: нажим/подъём ручки, задержку, подачи
     const held = name === 'paused' || name === 'waitPage';
     if (held) PAUSE_EDIT.forEach(id => { $(id).disabled = false; });
@@ -1184,6 +1195,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
     $('pauseHint').hidden = !held;
     $('fw').disabled = $('baud').disabled = conn;
     live.active = busy || (live.active && name === 'done');
+    if (typeof showToLive === 'function') showToLive();
     if (name === 'paused' || name === 'waitPage') live.pen = false;
     // окно «переверните лист»: показываем, пока плоттер ждёт смены страницы
     $('flipBox').hidden = name !== 'waitPage';
@@ -1241,7 +1253,8 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
           live.stroke = meta.stroke; live.pen = meta.pen;
           if (live.active && (meta.page !== live.page || meta.page !== pageIdx)) {
             live.page = meta.page;
-            if (pageIdx !== live.page && sheets[live.page]) { pageIdx = live.page; render(); }
+            if (live.follow && pageIdx !== live.page && sheets[live.page]) { pageIdx = live.page; render(); }
+            else showToLive();
           }
         }
         queueDraw();
@@ -1493,6 +1506,7 @@ $$\int_0^2 x^2\,dx = \frac{x^3}{3}\Big|_0^2 = \frac{8}{3}$$
       // показ хода печати на листе — только если лист на экране совпадает с печатаемым
       const sameText = text === $('text').value;
       live.active = !b.liveOff && sameText; live.page = list[0]; live.stroke = -1; live.pen = false; live.sel = b.liveSel;
+      live.follow = true;
       if (live.active && pageIdx !== live.page) { pageIdx = live.page; render(); }
       $('printProg').value = 0;
       job = { desc, text, cfg: c, list, pages: b.sheets.length, started: Date.now(), current: { page: list[0], stroke: from && from.page === list[0] ? from.n : 0 } };
